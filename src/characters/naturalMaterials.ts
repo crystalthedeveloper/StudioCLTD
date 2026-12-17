@@ -2,7 +2,7 @@ import { Material, Mesh, MeshStandardMaterial, Object3D } from "three";
 
 const naturalMaterialCache = new WeakMap<Material, Material>();
 
-export function createNaturalMaterial(source: Material) {
+function createNaturalMaterial(source: Material) {
   const cached = naturalMaterialCache.get(source);
   if (cached) return cached;
 

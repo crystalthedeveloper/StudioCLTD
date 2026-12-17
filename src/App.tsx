@@ -1,71 +1,208 @@
-import { lazy, Suspense, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { episodes, type Episode } from "./stories/episodes";
+import { prepareAudio, stopAudio } from "./stories/storyAudio";
+import { trackStory, type StartSource } from "./stories/storyAnalytics";
+import "./stories/gallery.css";
 
-const StudioExperience = lazy(() =>
-  import("./StudioExperience").then((module) => ({ default: module.StudioExperience }))
-);
-
-export default function App() {
-  const [restartKey, setRestartKey] = useState(0);
-  const [studioStarted, setStudioStarted] = useState(false);
-  const [studioReady, setStudioReady] = useState(false);
-  const [studioLoadProgress, setStudioLoadProgress] = useState(0);
-
-  const restartGame = () => {
-    setRestartKey((current) => current + 1);
-  };
-
-  const launchStudio = () => {
-    setStudioReady(false);
-    setStudioLoadProgress(0);
-    setStudioStarted(true);
-  };
-
-  const openWebsite = () => {
-    window.open("https://www.crystalthedeveloper.ca/", "_blank", "noopener,noreferrer");
-  };
-
+import { StoryPlayer } from "./stories/StoryPlayer";
+type Run = { episode: Episode; source: StartSource; id: string };
+function PlayMark() {
+  return <span className="play-mark" aria-hidden="true" />;
+}
+function SoundIcon({ on }: { on: boolean }) {
   return (
-    <>
-      {studioStarted ? (
-        <Suspense fallback={null}>
-          <StudioExperience
-            onLoadProgress={setStudioLoadProgress}
-            onOpenWebsite={openWebsite}
-            onReady={() => setStudioReady(true)}
-            onRestart={restartGame}
-            restartKey={restartKey}
-          />
-        </Suspense>
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+    >
+      <path d="M3 9h4l5-4v14l-5-4H3z" />
+      {on ? (
+        <path d="M15 8q4 4 0 8m3-11q7 7 0 14" />
       ) : (
-        <div className="game-shell">
-          <StudioLaunch onLaunch={launchStudio} />
-        </div>
+        <path d="m16 9 6 6m0-6-6 6" />
       )}
-      {studioStarted && !studioReady && <StudioLoadingOverlay progress={studioLoadProgress} />}
-    </>
+    </svg>
   );
 }
-
-function StudioLaunch({ loading = false, onLaunch }: { loading?: boolean; onLaunch: () => void }) {
+export default function App() {
+  const [run, setRun] = useState<Run | null>(null);
+  const [inGallery, setInGallery] = useState(true);
+  const [ended, setEnded] = useState(false);
+  const [sound, setSound] = useState(() => {
+    try {
+      return localStorage.getItem("studiocltd.storySound") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const completed = useRef(false),
+    lastCard = useRef<string | null>(null);
+  const episode = run?.episode;
+  const next = episode && episodes[episodes.indexOf(episode) + 1];
+  const start = (ep: Episode, source: StartSource) => {
+    stopAudio();
+    if (sound) prepareAudio();
+    const id =
+      globalThis.crypto?.randomUUID?.() ??
+      Date.now().toString(36) + Math.random().toString(36).slice(2);
+    completed.current = false;
+    lastCard.current = ep.id;
+    setEnded(false);
+    setInGallery(false);
+    setRun({ episode: ep, source, id });
+    trackStory("story_start", ep.id, source, id);
+  };
+  const gallery = () => {
+    stopAudio();
+    setInGallery(true);
+    setEnded(false);
+    requestAnimationFrame(() =>
+      document.getElementById("pick-" + lastCard.current)?.focus(),
+    );
+  };
+  const finish = useCallback(() => {
+    if (!run || completed.current) return;
+    completed.current = true;
+    setEnded(true);
+    trackStory("story_complete", run.episode.id, run.source, run.id);
+  }, [run]);
+  const toggleSound = () => {
+    if (sound) stopAudio();
+    else prepareAudio();
+    setSound(!sound);
+    try {
+      localStorage.setItem("studiocltd.storySound", sound ? "off" : "on");
+    } catch { /* The preference still applies when storage is unavailable. */ }
+  };
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) stopAudio();
+    };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      stopAudio();
+    };
+  }, []);
   return (
-    <div className="studio-launch">
-      <button type="button" className="studio-button studio-launch__button" disabled={loading} onClick={onLaunch}>
-        {loading ? "Loading StudioCLTD..." : "StudioCLTD"}
-      </button>
-    </div>
-  );
-}
-
-function StudioLoadingOverlay({ progress }: { progress: number }) {
-  const displayProgress = Math.min(100, Math.max(0, Math.round(progress)));
-  const ready = progress >= 100;
-
-  return (
-    <div className={`loading-screen${ready ? " loading-screen--ready" : ""}`}>
-      <div className="loading-screen__content">
-        <strong>StudioCLTD Loading...</strong>
-        <span>{`${displayProgress}%`}</span>
-      </div>
-    </div>
+    <main className={inGallery ? "story-site" : "story-site in-stage"}>
+      <header className="mast">
+        <button
+          className="wordmark"
+          aria-label="StudioCLTD — All Stories"
+          onClick={gallery}
+        >
+          <span className="studio-icon" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          Studio<span>CLTD</span>
+        </button>
+        <div className="mast-tools">
+          <button
+            className="all-link"
+            onClick={gallery}
+            aria-current={inGallery ? "page" : undefined}
+          >
+            All Stories
+          </button>
+          <button
+            className="sound-control"
+            onClick={toggleSound}
+            aria-pressed={sound}
+            aria-label={sound ? "Mute sound" : "Enable sound"}
+          >
+            <SoundIcon on={sound} />
+            <span>Sound {sound ? "on" : "off"}</span>
+          </button>
+        </div>
+      </header>
+      {inGallery && (
+        <section className="gallery">
+          <div className="gallery-intro">
+            <div className="genre">
+              <i />
+              Interactive horror-comedy
+            </div>
+            <h1>
+              All Stories<span>.</span>
+            </h1>
+          </div>
+          <div className="stories">
+            {episodes.map((ep) => (
+              <button
+                className="story-card"
+                id={"pick-" + ep.id}
+                key={ep.id}
+                onClick={() => start(ep, "all_stories")}
+                aria-label={"Play " + ep.section + " · " + ep.title}
+              >
+                <div className="poster">
+                  <img src={ep.poster} alt="" />
+                  <span className="poster-play">
+                    <PlayMark />
+                  </span>
+                </div>
+                <div className="card-body">
+                  <div className="section-name">{ep.section}</div>
+                  <h2>{ep.title}</h2>
+                  <span className="card-arrow" aria-hidden="true">
+                    ↗
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {run && (
+        <StoryPlayer
+          runId={run.id}
+          active={!ended && !inGallery}
+          episode={run.episode}
+          sound={sound}
+          onComplete={finish}
+        />
+      )}
+      {ended && !inGallery && (
+        <section className="stage end-frame" aria-label={episode!.title}>
+          <div className="credits">
+            <div className="section-name">The end</div>
+            <h2>{episode!.title}</h2>
+            <div className="end-actions">
+              {next && (
+                <button
+                  className="yellow"
+                  onClick={() => start(next, "next_story")}
+                >
+                  <PlayMark />
+                  Play {next.section}
+                </button>
+              )}
+              {episode?.endLink && (
+                <a className="yellow" href={episode.endLink.href}>
+                  {episode.endLink.label}
+                </a>
+              )}
+              <button
+                className={next || episode?.endLink ? "secondary" : "yellow"}
+                onClick={() => start(episode!, "replay")}
+              >
+                Replay
+              </button>
+              <button className="secondary" onClick={gallery}>
+                All Stories
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+    </main>
   );
 }

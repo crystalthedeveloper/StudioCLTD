@@ -29,7 +29,11 @@ function SoundIcon({ on }: { on: boolean }) {
     </svg>
   );
 }
+const categories = ["All", ...new Set(episodes.map(ep => ep.section))];
+
 export default function App() {
+  const [category, setCategory] = useState("All");
+  const visibleEpisodes = category === "All" ? episodes : episodes.filter(ep => ep.section === category);
   const [run, setRun] = useState<Run | null>(null);
   const [inGallery, setInGallery] = useState(true);
   const [ended, setEnded] = useState(false);
@@ -59,6 +63,7 @@ export default function App() {
   };
   const gallery = () => {
     stopAudio();
+    setCategory("All");
     setInGallery(true);
     setEnded(false);
     requestAnimationFrame(() =>
@@ -133,9 +138,17 @@ export default function App() {
             <h1>
               All Stories<span>.</span>
             </h1>
+            <div className="category-filters" role="group" aria-label="Filter stories by category">
+              {categories.map(name => (
+                <button key={name} type="button" aria-pressed={category === name}
+                  aria-controls="story-grid" onClick={() => setCategory(name)}>
+                  {name}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="stories">
-            {episodes.map((ep) => (
+          <div className="stories" id="story-grid">
+            {visibleEpisodes.map((ep) => (
               <button
                 className="story-card"
                 id={"pick-" + ep.id}
@@ -160,6 +173,14 @@ export default function App() {
             ))}
           </div>
         </section>
+      )}
+      {inGallery && (
+        <footer className="gallery-footer">
+          <span>© 2026 Crystal The Developer Inc. · Stories by Crystal Lewis</span>
+          <a href="https://www.crystalthedeveloper.ca/" target="_blank" rel="noopener noreferrer">
+            crystalthedeveloper.ca ↗
+          </a>
+        </footer>
       )}
       {run && (
         <StoryPlayer

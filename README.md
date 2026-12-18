@@ -31,10 +31,10 @@ Open the local URL printed by Vite. For deployment, serve the contents of `dist/
 | Action | Keyboard | Mouse or touch |
 | --- | --- | --- |
 | Advance after the shot finishes | Right arrow | Click or tap the right half, or swipe left |
-| Restart the previous shot | Left arrow | Click or tap the left half, or swipe right |
+| Return to shot one, or restart it if already there | Left arrow | Click or tap the left half, or swipe right |
 | Choose a story, toggle sound, or use an end-screen action | Tab to the control and press Enter | Click or tap the control |
 
-The right chevron glows yellow when the next shot is available. The last shot finishes automatically. The end screen offers **Replay**, **All Stories**, and the next episode when one exists. Offers ends with the link to Crystal’s offers. The sound preference persists across visits, and every spoken line has a caption.
+The arrows flank the shot counter above the captions. The right chevron glows yellow when the next shot is available. The last shot finishes automatically. The end screen offers **Replay**, **All Stories**, and the next episode when one exists. Offers ends with the link to Crystal’s offers. The sound preference persists across visits, and every spoken line has a caption.
 
 ## How a story plays
 

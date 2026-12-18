@@ -31,7 +31,7 @@ export function StoryPlayer({
   const [ready, setReady] = useState(false),
     [canAdvance, setCanAdvance] = useState(false);
   // Each mounted shot keeps its own clock while the 3D renderer switches scenes.
-  const elapsed = useMemo(() => ({ current: 0 }), [runId, beat]),
+  const elapsed = useMemo(() => ({ current: 0 }), [runId, selection]),
     position = useRef(0),
     unlocked = useRef(false);
   const audible = useRef(sound);
@@ -55,11 +55,10 @@ export function StoryPlayer({
 
   const move = useCallback(
     (step: number) => {
-      const next = position.current + step;
+      const next = Math.max(0, position.current + step);
       if (
         !active ||
         !ready ||
-        next < 0 ||
         next >= episode.shots.length ||
         (step > 0 && !unlocked.current)
       )
@@ -147,8 +146,7 @@ export function StoryPlayer({
     };
   }, [active, runId, ready, shot, beat, episode, onComplete, elapsed]);
 
-  const pointer = useRef<{ x: number; y: number; id: number } | null>(null),
-    swiped = useRef(false);
+  const pointer = useRef<{ x: number; y: number; id: number } | null>(null);
   return (
     <section
       className="stage"
@@ -176,7 +174,6 @@ export function StoryPlayer({
         className="stage-navigation"
         onPointerDown={(e) => {
           if (!e.isPrimary) return;
-          swiped.current = false;
           pointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
@@ -186,7 +183,6 @@ export function StoryPlayer({
           if (!start || start.id !== e.pointerId) return;
           const dx = e.clientX - start.x,
             dy = e.clientY - start.y;
-          swiped.current = true;
           if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3)
             move(dx < 0 ? 1 : -1);
           else if (Math.hypot(dx, dy) < 18)
@@ -194,36 +190,24 @@ export function StoryPlayer({
         }}
         onPointerCancel={() => {
           pointer.current = null;
-          swiped.current = true;
         }}
-      >
-        {([-1, 1] as const).map((step) => (
-          <button
-            key={step}
-            className={"edge " + (step === 1 ? "next" : "back")}
-            aria-label={step === 1 ? "Next shot" : "Previous shot"}
-            aria-keyshortcuts={step === 1 ? "ArrowRight" : "ArrowLeft"}
-            aria-disabled={step === 1 ? !canAdvance : !ready || beat === 0}
-            onClick={(e) => {
-              if (e.detail === 0 || !swiped.current) move(step);
-              swiped.current = false;
-            }}
-          >
-            <svg aria-hidden="true" width="18" height="30" viewBox="0 0 18 30">
-              <path
-                d={step === 1 ? "M3 3l12 12L3 27" : "M15 3 3 15l12 12"}
-                stroke="currentColor"
-                strokeWidth="2"
-                fill="none"
-              />
+      />
+      <div className="stage-footer">
+        <nav className="shot-controls" aria-label="Shot navigation">
+          <button className="edge back" aria-label={beat === 0 ? "Replay first shot" : "Previous shot"}
+            aria-keyshortcuts="ArrowLeft" aria-disabled={!ready} onClick={() => move(-1)}>
+            <svg aria-hidden="true" width="12" height="20" viewBox="0 0 18 30">
+              <path d="M15 3 3 15l12 12" stroke="currentColor" strokeWidth="2" fill="none" />
             </svg>
           </button>
-        ))}
-      </div>
-      <div className="stage-footer">
-        <div className="shot-count">
-          SHOT {beat + 1} OF {episode.shots.length}
-        </div>
+          <div className="shot-count">SHOT {beat + 1} OF {episode.shots.length}</div>
+          <button className="edge next" aria-label="Next shot" aria-keyshortcuts="ArrowRight"
+            aria-disabled={!canAdvance} onClick={() => move(1)}>
+            <svg aria-hidden="true" width="12" height="20" viewBox="0 0 18 30">
+              <path d="M3 3l12 12L3 27" stroke="currentColor" strokeWidth="2" fill="none" />
+            </svg>
+          </button>
+        </nav>
         <div className="subtitles" aria-live="polite">
           {ready && <span>{shot.caption}</span>}
         </div>

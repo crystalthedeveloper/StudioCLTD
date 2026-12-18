@@ -362,19 +362,24 @@ button:focus-visible,
   user-select: none;
   -webkit-user-select: none;
 }
+.shot-controls {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto 4px;
+  align-items: center;
+  pointer-events: auto;
+}
 .edge {
   border: 0;
-  width: 50%;
-  height: 100%;
+  width: 44px;
+  height: 44px;
   background: transparent;
   display: flex;
   align-items: center;
-  padding-inline: clamp(10px, 2vw, 40px);
+  justify-content: center;
+  padding: 0;
   color: #f6f3ddab;
   -webkit-tap-highlight-color: transparent;
-}
-.edge.next {
-  justify-content: flex-end;
 }
 .edge svg {
   filter: drop-shadow(0 1px 4px #000);
@@ -415,7 +420,7 @@ button:focus-visible,
   color: #ffdb62;
   font-size: 10px;
   letter-spacing: 0.19em;
-  margin: 0 0 9px;
+  margin: 0;
 }
 .stage-footer .subtitles {
   font-family: monospace;

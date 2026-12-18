@@ -126,14 +126,8 @@ function Performance({
     camera.position.y = MathUtils.damp(camera.position.y, baseY + dy, 5, step);
     camera.lookAt(0, targetY, 0);
     camera.updateMatrixWorld();
-    // Fit the authored reach and release around the change on the wall clock.
-    const actionAt = shot.before === shot.after ? 0 : shot.changeAt;
-    const pointStart = Math.max(0, actionAt - 1.15);
-    const pointEnd = actionAt + 0.9;
-    const pointPhase =
-      beat < 2 && t >= pointStart && t < pointEnd
-        ? (t - pointStart) / (pointEnd - pointStart)
-        : undefined;
+    const pointing = shot.animationClip === "talk" && t < 1.15;
+    const pointPhase = pointing ? t / 1.15 : undefined;
     const emphasis = performance.current.update(
       dt,
       speech.current,
@@ -148,12 +142,9 @@ function Performance({
       root.rotation.y = MathUtils.lerp(restingYaw, cameraYaw + finaleChestCorrection, finaleWeight.current);
     }
     const panel = panelPosition.set(panelX, panelY, panelZ);
-    const glance =
-      beat === 0 && (shot.gesture === "type" || shot.gesture === "skip")
-        ? MathUtils.smoothstep(t, shot.changeAt - 0.54, shot.changeAt - 0.18) *
-          (1 -
-            MathUtils.smoothstep(t, shot.changeAt + 0.13, shot.changeAt + 0.47))
-        : 0;
+    const glance = pointing
+      ? MathUtils.smoothstep(t, 0, 0.2) * (1 - MathUtils.smoothstep(t, 0.7, 1.15))
+      : 0;
     gaze.current?.(
       dt,
       cameraPosition,
@@ -176,6 +167,7 @@ function Performance({
           episode={episode}
           beat={beat}
           elapsed={elapsed}
+          speech={speech}
         />
       </group>
       <StageEffects />

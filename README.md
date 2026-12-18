@@ -1,6 +1,6 @@
 # StudioCLTD
 
-StudioCLTD is an interactive horror-comedy story gallery built with React, TypeScript, Vite, and React Three Fiber. Pick an episode from **All Stories** to meet a tuxedoed villain who demonstrates a spectacularly bad website decision. Each episode plays out in three shots on the same cinematic stage.
+StudioCLTD is an interactive horror-comedy story gallery built with React, TypeScript, Vite, and React Three Fiber. Pick an episode from **All Stories** to meet a tuxedoed villain who demonstrates a spectacularly bad website decision. Each episode plays out in two shots on the same cinematic stage.
 
 ## Run locally
 
@@ -20,11 +20,11 @@ Open the local URL printed by Vite. For deployment, serve the contents of `dist/
 | 1 | Quick Fix | The Missing Button |
 | 2 | Urgent Fix | Site Offline |
 | 3 | Performance | The Giant Hero Image |
-| 4 | Site Improvement | The Missing Redirect |
-| 5 | Tips | Make Clicks Confusing |
-| 6 | Value | Surprise Fees & Confusion |
-| 7 | Offers | Stay Away From Crystal |
-| 8 | Accessibility | Invisible Text |
+| 4 | Accessibility | Invisible Text |
+| 5 | Site Improvement | The Missing Redirect |
+| 6 | Tips | Make Clicks Confusing |
+| 7 | Value | Surprise Fees & Confusion |
+| 8 | Offers | Stay Away From Crystal |
 
 ## Player controls
 
@@ -34,22 +34,22 @@ Open the local URL printed by Vite. For deployment, serve the contents of `dist/
 | Restart the previous shot | Left arrow | Click or tap the left half, or swipe right |
 | Choose a story, toggle sound, or use an end-screen action | Tab to the control and press Enter | Click or tap the control |
 
-The right chevron glows yellow when the next shot is available. The last shot finishes automatically. The end screen offers **Replay**, **All Stories**, and the next episode when one exists. Accessibility ends with the link to Crystal’s offers. The sound preference persists across visits, and every spoken line has a caption.
+The right chevron glows yellow when the next shot is available. The last shot finishes automatically. The end screen offers **Replay**, **All Stories**, and the next episode when one exists. Offers ends with the link to Crystal’s offers. The sound preference persists across visits, and every spoken line has a caption.
 
 ## How a story plays
 
 - **Gallery and navigation.** `src/App.tsx` renders the cards in episode order, starts a new run for each selection or replay, and keeps the stage mounted when switching stories. `src/stories/StoryPlayer.tsx` handles keyboard, pointer and touch input, captions, and the per-shot clock.
-- **Episode definitions.** `src/stories/episodes.ts` holds the stable story ID, section, title, poster and opening two shots. Quick Fix and Urgent Fix use custom wall states. The other six use the reusable `dashboardStory` template with a setup card and an alert card. One shared factory appends the third shot to every episode.
+- **Episode definitions.** `src/stories/episodes.ts` holds each story’s ID, title, combined narration and two wall states. Shot one shows the sabotage, then switches to the red result halfway through the recording. Muted playback uses the same timing from the caption duration. Shot two holds that result through the shared finale.
 - **Stage and typography.** `StoryStage.tsx`, `StageRoom.tsx` and `StageEffects.tsx` provide the camera, amber and cyan lighting, local night environment, reflections and post-processing. The gallery headings, card titles and end controls use the bundled Trade Winds font through `gallery.css`. `GlassDisplay.tsx` draws code, URLs, headlines and error numbers directly into a canvas texture using the same monospace family as the subtitle captions.
 - **Loading and motion.** The gallery loads first. Opening a story loads the shared stage and its Three.js engine, shader and math chunks. The camera follows pointer movement gently and honours reduced-motion preferences. `FinaleFire.tsx` adds smoke, embers and red backlighting during the signature ending.
 - **Audio and performance.** `storyAudio.ts` plays the voice MP3 on one media element. During narration, the shot follows the media clock. Muted playback uses the authored caption duration. Wall typing, cursor impacts and warnings trigger quiet Web Audio effects on the frame of the visible action. All use the global sound toggle.
-- **Villain animation.** `villainSpeech.ts` blends the GLB’s `idle`, `point`, `talk`, and `iloveit` actions over 0.25 seconds. The villain points at the wall action and talks during narration. The voice analyser and `villainGaze.ts` add head and upper-body emphasis. On shot three, `iloveit.mp3` accompanies “Mwah-ha-ha! LOVE IT!” The player waits for the return to idle before cutting to black.
+- **Villain animation.** `villainSpeech.ts` blends the GLB’s `idle`, `point`, `talk`, and `iloveit` actions over 0.25 seconds. The villain points at the wall action and talks during narration. The voice analyser and `villainGaze.ts` add head and upper-body emphasis. On shot two, `iloveit.mp3` accompanies “Mwah-ha-ha! LOVE IT!” The player waits for the return to idle before cutting to black.
 
 ## Add an episode
 
-1. Add a `dashboardStory({...})` entry to the ordered `stories` array in `src/stories/episodes.ts`. Use a unique, stable `id`, a display `section` and `title`, and an `audioPrefix`. Each of `setup` and `result` needs a `headline` and `detail`. Supply two matching `captions` and their `durations` in seconds.
-2. Save a landscape gallery poster as `public/stories/<id>.webp`. Save the two voiceovers as `public/audio/<audioPrefix>-1.mp3` and `public/audio/<audioPrefix>-2.mp3`. Filenames are case-sensitive. Dashboard episodes can be previewed with timed captions while recordings are pending. Rebuild after delivering the files for production.
-3. For a custom interaction, follow the Quick Fix definition. Specify the wall state `before` and `after`, `changeAt` in seconds, gesture, voice, caption and duration for each opening shot. Extend the `Screen` type and `GlassDisplay.tsx` when the artwork needs a new state. The ending, controls, camera and analytics are shared.
+1. Add an entry to the ordered `stories` array in `src/stories/episodes.ts`. Supply a stable `id`, section, title, recording filename, exact caption and recording duration in seconds.
+2. Save the opening voiceover in `public/audio/` and the poster as `public/stories/<id>.webp`. Each story inherits the same second shot and `iloveit.mp3`.
+3. Define the opening wall’s `setup` and `result`. A dashboard card takes a `headline` and `detail`. For custom artwork, extend `Screen` and the renderer in `GlassDisplay.tsx`.
 4. Place the entry where it belongs in the sequence. The gallery and Next Story button follow array order. If the offers CTA should remain exclusive to the last episode, move its `endLink` to that entry.
 5. Extend the episode expectations in `scripts/check-story-gallery.mjs`, including the card count, next-story chain, captions, audio and final link. Check both voiced and muted playback.
 

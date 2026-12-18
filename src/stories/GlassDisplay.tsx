@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CanvasTexture, SRGBColorSpace } from "three";
-import { playWallSound } from "./storyAudio";
+import { playWallSound, type SpeechState } from "./storyAudio";
 import type { Episode, Screen, Shot, WallCard } from "./episodes";
 
 const width = 1024,
@@ -155,36 +155,31 @@ function statusCard(
 
 // Visuals and audio both sample this shot clock, including on rewind and replay.
 const keyInterval = 0.075;
-function wallFrame(shot: Shot, t: number) {
-  const state = t >= shot.changeAt ? shot.after : shot.before;
+const cursorApproach = 0.65;
+function wallFrame(shot: Shot, t: number, duration: number) {
+  const opening = shot.animationClip === "talk";
+  const crashAt = duration / 2;
+  const impact = opening && t >= crashAt;
+  const setup = shot.before;
   let input = "";
-  let start = 0.16;
-  if (shot.gesture === "type") {
-    if (shot.before === "link") {
-      input = "/boook";
-      start = shot.changeAt - input.length * keyInterval;
-    } else if (typeof shot.before === "object") {
-      input = shot.before.headline;
-    }
-  }
-  const characters = Math.min(
-    input.length,
-    Math.max(0, Math.floor((t - start) / keyInterval + 1e-8)),
-  );
-  const editing = input.length > 0 && (shot.before !== "link" || t >= start);
-  const typed = editing ? input.slice(0, characters) : undefined;
-  const impact = shot.before !== shot.after && t >= shot.changeAt;
-  const cursor = shot.gesture === "click" || shot.gesture === "skip";
-  const warning =
-    typeof state === "object"
-      ? state.alert
-      : ["404", "503", "skipped-update"].includes(state);
-  return { state, characters, typed, impact, cursor, warning };
+  if (opening && setup === "link") input = "/boook";
+  if (opening && typeof setup === "object") input = setup.headline;
+  const start = 0.24;
+  const interval = Math.min(keyInterval, crashAt * 0.68 / Math.max(1, input.length));
+  const characters = Math.min(input.length, Math.max(0, Math.floor((t - start) / interval)));
+  const edited = setup === "link" && characters === input.length;
+  const skipped = opening && setup === "plugin-update" && t >= crashAt * 0.4;
+  let state = setup;
+  if (impact) state = shot.after;
+  else if (edited) state = "broken-link";
+  else if (skipped) state = "skipped-update";
+  const typed = input && !impact && (setup !== "link" || t >= start)
+    ? input.slice(0, characters) : undefined;
+  const cursor = opening && t >= crashAt - cursorApproach && t < crashAt + 0.16;
+  return { state, characters, typed, impact, cursor, skipped, crashAt };
 }
 
-function drawCursor(c: Context, shot: Shot, t: number, portrait: boolean) {
-  const sinceImpact = t - shot.changeAt;
-  if (sinceImpact >= 0.16) return;
+function drawCursor(c: Context, shot: Shot, sinceImpact: number, portrait: boolean) {
   let x = 678,
     y = 389;
   if (typeof shot.before === "object") {
@@ -197,10 +192,7 @@ function drawCursor(c: Context, shot: Shot, t: number, portrait: boolean) {
     x = 733;
     y = portrait ? 230 : 391;
   }
-  const approach = Math.max(
-    0,
-    Math.min(1, -sinceImpact / Math.max(0.01, Math.min(0.65, shot.changeAt))),
-  );
+  const approach = Math.max(0, Math.min(1, -sinceImpact / cursorApproach));
   c.save();
   c.translate(x + approach * 124, y + approach * 85);
   if (sinceImpact >= 0) {
@@ -234,7 +226,7 @@ function draw(
   c.drawImage(template, 0, 0);
   const { state, typed } = frame;
   if (typeof state !== "string") {
-    const sinceChange = t - shot.changeAt;
+    const sinceChange = t - frame.crashAt;
     const flash =
       shot.before !== shot.after && sinceChange >= 0
         ? Math.max(0, 1 - sinceChange / 0.45)
@@ -242,7 +234,7 @@ function draw(
     statusCard(c, state, portrait, flash, typed ?? state.headline);
     return;
   }
-  const link = ["booking", "link", "broken-link", "404"].includes(state);
+  const link = ["link", "broken-link", "404"].includes(state);
   const updateCard = state === "plugin-update" || state === "skipped-update";
   c.save();
   if (updateCard && portrait) c.translate(0, -42);
@@ -278,13 +270,17 @@ function draw(
   c.restore();
   c.textAlign = "center";
   if (state === "404" || state === "503") {
+    // Keep the error and subtitle left of the actor's head in portrait.
+    const errorX = portrait ? 416 : 519;
+    c.fillStyle = "#360e19";
+    c.fillRect(142, 243, 744, 315);
     // Stagger the colour channels and a few narrow image slices around a crisp core.
     for (const [offset, color] of [
       [-6, "#ff3b9e"],
       [6, "#35eaff"],
-      [0, white],
+      [0, "#ff777a"],
     ] as const)
-      label(c, state, 519 + offset, 445, 212, color, 800);
+      label(c, state, errorX + offset, 445, 212, color, 800);
     for (const [y, dx] of [
       [318, -10],
       [352, 8],
@@ -295,16 +291,14 @@ function draw(
     label(
       c,
       state === "404" ? "PAGE NOT FOUND" : "SITE OFFLINE",
-      522,
+      errorX,
       529,
       46,
       white,
       650,
     );
     if (
-      shot.gesture === "click" &&
-      t - shot.changeAt < 0.27 &&
-      t >= shot.changeAt
+      frame.impact && t - frame.crashAt < 0.27
     ) {
       const y = 260 + (Math.floor(t * 43) % 11) * 16;
       c.drawImage(canvas, 100, y, 800, 14, 122, y, 800, 14);
@@ -313,7 +307,7 @@ function draw(
     label(c, "Book Now", 518, 394, 100, white, 650);
     label(
       c,
-      state === "booking" ? "RESERVATIONS" : "LINK EDITOR",
+      "LINK EDITOR",
       518,
       503,
       31,
@@ -371,12 +365,14 @@ export function GlassDisplay({
   episode,
   beat,
   elapsed,
+  speech,
 }: {
   audible: RefObject<boolean>;
   active: boolean;
   episode: Episode;
   beat: number;
   elapsed: RefObject<number>;
+  speech: RefObject<SpeechState>;
 }) {
   const portrait = useThree(
     (state) => state.size.width / state.size.height < 0.85,
@@ -396,9 +392,9 @@ export function GlassDisplay({
   }, []);
   const previous = useRef("");
   const shown = useRef<Screen>();
-  const played = useRef({ characters: 0, impact: false });
+  const played = useRef({ characters: 0, impact: false, skipped: false });
   useLayoutEffect(() => {
-    played.current = { characters: 0, impact: false };
+    played.current = { characters: 0, impact: false, skipped: false };
     shown.current = undefined;
     previous.current = "";
   }, [active, elapsed]);
@@ -407,14 +403,15 @@ export function GlassDisplay({
     if (!active || document.hidden) return;
     const t = elapsed.current ?? 0,
       shot = episode.shots[beat];
-    const frame = wallFrame(shot, t);
+    const duration = speech.current?.voice?.duration || shot.duration;
+    const frame = wallFrame(shot, t, duration);
     const key = [
       frame.characters,
       frame.typed === undefined,
       episode.id,
       portrait,
       beat,
-      Math.floor(Math.min(t, shot.changeAt + 0.72) * 16),
+      Math.floor(Math.min(t, frame.crashAt + 0.72) * 16),
     ].join("/");
     const state = frame.state;
     if (key === previous.current && shown.current === state) return;
@@ -422,19 +419,21 @@ export function GlassDisplay({
     previous.current = key;
     draw(display.canvas, template, shot, frame, t, portrait);
     if (frame.cursor)
-      drawCursor(display.canvas.getContext("2d")!, shot, t, portrait);
+      drawCursor(display.canvas.getContext("2d")!, shot, t - frame.crashAt, portrait);
     const last = played.current;
     const added = frame.characters - last.characters;
     if (audible.current) {
       // Group characters revealed in the same render without stacking transients.
       for (let i = 0; i < added; i++) playWallSound("key", (i / added) * 0.018);
+      if (frame.skipped && !last.skipped) playWallSound("click");
       if (frame.impact && !last.impact) {
-        if (frame.cursor) playWallSound("click");
-        if (frame.warning) playWallSound("alert");
+        playWallSound("click");
+        playWallSound("alert");
       }
     }
     last.characters = Math.max(last.characters, frame.characters);
     last.impact ||= frame.impact;
+    last.skipped ||= frame.skipped;
     display.texture.needsUpdate = true;
   });
   const w = 2.65,

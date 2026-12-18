@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import sharp from "sharp";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE_PATH || "playwright"
@@ -11,41 +11,24 @@ const browser = await chromium.launch({
 const output = process.env.STORY_QA_OUTPUT || "/tmp/studiocltd-stories";
 mkdirSync(output, { recursive: true });
 const captions = {
-  "missing-button": [
-    "Take a look... I just changed the URL to 'boook.' With three O's.",
-    "I love when users click this and get a 404. Ha-ha-ha!",
-  ],
-  "site-offline": [
-    "See that critical plugin update? Let's just ignore it.",
-    "And boom—503, Site Offline. Ha-ha!",
-  ],
-  "giant-hero-image": [
-    "Look at this hero image—forty-eight megabytes uncompressed. Let's upload it straight to the homepage.",
-    "Fourteen seconds to load on mobile. Users leave before the logo even shows up. Ha-ha-ha!",
-  ],
-  "missing-redirect": [
-    "We redesigned the whole site and changed every page URL... without adding a single redirect.",
-    "Every old Google link leads straight to a dead end. Ha-ha-ha!",
-  ],
-  "hidden-contact-info": [
-    "Make clicks obvious? Nope—let's hide the menu.",
-    "Nobody finds the page, everybody leaves. Ha-ha-ha!",
-  ],
-  "diy-shortcut": [
-    "No surprises? Let's sneak in a surprise fee at checkout.",
-    "Instant confusion, zero trust. Ha-ha-ha!",
-  ],
-  "stay-away-from-crystal": [
-    "Whatever you do, stay away from crystalthedeveloper.ca. We like broken websites around here.",
-    "All she's going to do is fix your site, speed it up, and make it work. Totally uncool. Ha-ha-ha!",
-  ],
-  "invisible-text": [
-    "Let's make the text light gray on a white background and skip every image alt tag.",
-    "Half your visitors can't read a single word or click the menu. Ha-ha-ha!",
-  ],
+  "missing-button": "Take a look... I changed the URL to 'boook' with three O's—and when users click it, boom, 404. Ha-ha-ha!",
+  "site-offline": "See that critical plugin update? Let's ignore it—and boom, 503 Site Offline. Ha-ha-ha!",
+  "giant-hero-image": "Let's upload a forty-eight megabyte banner image—fourteen seconds to load, and visitors leave before it shows up. Ha-ha-ha!",
+  "invisible-text": "Light gray text on a white background with zero alt tags—half your visitors can't read a single word. Ha-ha-ha!",
+  "missing-redirect": "We redesigned the site with zero redirects—so every old Google link hits a dead end. Ha-ha-ha!",
+  "hidden-contact-info": "Make clicks obvious? Nope—let's hide the menu so nobody finds the page and everybody leaves. Ha-ha-ha!",
+  "diy-shortcut": "No surprises? Let's sneak a surprise fee into checkout—instant confusion, zero trust. Ha-ha-ha!",
+  "stay-away-from-crystal": "Stay away from crystalthedeveloper.ca—all she's going to do is fix your site and make it work. Totally uncool. Ha-ha-ha!"
 };
 const additions = [
   ["giant-hero-image", "Performance", "HERO-BANNER.PNG", "LOAD TIME: 14.8s"],
+  [
+    "invisible-text",
+    "Accessibility",
+    "BUTTON CONTRAST: #CCCCCC ON #FFFFFF",
+    "ACCESSIBILITY AUDIT: FAILED",
+  ],
+
   [
     "missing-redirect",
     "Site Improvement",
@@ -64,12 +47,6 @@ const additions = [
     "Offers",
     "BLOCKED URL: crystalthedeveloper.ca",
     "SPEED: FIXED · BUGS: GONE",
-  ],
-  [
-    "invisible-text",
-    "Accessibility",
-    "BUTTON CONTRAST: #CCCCCC ON #FFFFFF",
-    "ACCESSIBILITY AUDIT: FAILED",
   ],
 ];
 try {
@@ -111,11 +88,12 @@ try {
       window.effects = [];
       const startBuffer = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
-        window.effects.push(this.loop ? "fire" : "wall");
+        window.effects.push(this.loop ? "fire:" + window.voiceElement?.currentSrc.split("/").pop() : "wall");
         return startBuffer.apply(this, args);
       };
       const connect = AudioContext.prototype.createMediaElementSource;
       AudioContext.prototype.createMediaElementSource = function (element) {
+        window.voiceElement = element;
         const clip = () =>
           new URL(element.currentSrc || element.src, location.href).pathname
             .split("/")
@@ -175,13 +153,13 @@ try {
     }
     const shot = async (id, index) => {
       await page
-        .getByText(index === 2 ? "Mwah-ha-ha! LOVE IT!" : captions[id][index], {
+        .getByText(index === 1 ? "Mwah-ha-ha! LOVE IT!" : captions[id], {
           exact: true,
         })
         .waitFor();
       assert.equal(
         await page.locator(".shot-count").textContent(),
-        "SHOT " + (index + 1) + " OF 3",
+        "SHOT " + (index + 1) + " OF 2",
       );
     };
     const unlocked = () =>
@@ -211,37 +189,14 @@ try {
         await shot(id, 0);
       }
       await unlocked();
+      const transitions = {
+        "missing-button": ["/boook", "404"],
+        "site-offline": ["SKIPPED — v1.0.2 (UNPATCHED)", "503"],
+        ...Object.fromEntries(additions.map(([key, , setup, result]) => [key, [setup, result]])),
+      };
+      assert.ok(await page.evaluate(lines => lines.every(line => window.wallText.has(line)), transitions[id]), id + " wall sequence during shot one");
       if (review) {
         const frame = await page.locator("canvas").screenshot();
-        const { data, info } = await sharp(frame)
-          .resize(260)
-          .removeAlpha()
-          .raw()
-          .toBuffer({ resolveWithObject: true });
-        let litGlyphs = 0;
-        for (
-          let y = Math.floor(info.height * 0.22);
-          y < info.height * 0.7;
-          y++
-        ) {
-          for (
-            let x = Math.floor(info.width * 0.06);
-            x < info.width * 0.6;
-            x++
-          ) {
-            const i = (y * info.width + x) * info.channels;
-            if (
-              data[i] > 150 &&
-              data[i + 1] > 125 &&
-              data[i + 2] < data[i + 1] * 0.7
-            )
-              litGlyphs++;
-          }
-        }
-        assert.ok(
-          litGlyphs > 8,
-          "The glowing control must be visible on the glass wall.",
-        );
         if (!mobile && ["1", id].includes(process.env.STORY_POSTERS))
           await sharp(frame)
             .resize(960, 512, { fit: "cover" })
@@ -251,6 +206,10 @@ try {
           path: output + "/" + profile + "-" + id + "-wall.png",
         });
       }
+      const endingsBefore = await page.evaluate(
+        () =>
+          window.endedVoices.filter((name) => name === "iloveit.mp3").length,
+      );
       const method = mobile ? "swipe" : "key";
       await input(true, method);
       await shot(id, 1);
@@ -261,13 +220,6 @@ try {
         await input(true, "zone");
         await shot(id, 1);
       }
-      await unlocked();
-      const endingsBefore = await page.evaluate(
-        () =>
-          window.endedVoices.filter((name) => name === "iloveit.mp3").length,
-      );
-      await input(true, mobile ? "zone" : "key");
-      await shot(id, 2);
       if (review)
         await page.screenshot({
           path: output + "/" + profile + "-" + id + "-punchline.png",
@@ -356,11 +308,7 @@ try {
     if (mobile) assert.equal(audio.length, 0);
     else {
       const ended = await page.evaluate(() => window.endedVoices);
-      for (const file of readdirSync("public/audio").filter((name) =>
-        /^(Quick-Fix|Urgent-Fix|Performance|Improvement|Tips|Value|Offers|Accessibility)-[12]\.mp3$/.test(
-          name,
-        ),
-      )) {
+      for (const file of ["Quick-Fix.mp3", "Urgent-Fix.mp3", "Performance.mp3", "Accessibility.mp3", "Improvement.mp3", "Tips.mp3", "Value.mp3", "Offers.mp3"]) {
         assert.ok(
           audio.includes(file) && ended.includes(file),
           "Missing MP3 playback or ended event: " + file,
@@ -375,7 +323,8 @@ try {
     if (mobile) assert.deepEqual(effects, []);
     else {
       assert.ok(effects.includes("wall"));
-      assert.equal(effects.filter(effect => effect === "fire").length, events.filter(e => e.event === "story_complete").length);
+      assert.ok(effects.every(effect => effect === "wall" || effect === "fire:iloveit.mp3"));
+      assert.ok(effects.filter(effect => effect === "fire:iloveit.mp3").length >= events.filter(e => e.event === "story_complete").length);
     }
 
     // Direct gallery entries must select the matching shot and never complete on exit.

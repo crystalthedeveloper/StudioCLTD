@@ -1,9 +1,6 @@
-import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-
-const beatRecording = /-[12]\.mp3$/;
 
 export default defineConfig({
   // Bundle the same Three.js revision from its modules so Rollup can separate
@@ -22,19 +19,5 @@ export default defineConfig({
       },
     },
   },
-  define: {
-    __STORY_VOICE_FILES__: JSON.stringify(
-      readdirSync(new URL("./public/audio/", import.meta.url)).filter(name => beatRecording.test(name)),
-    ),
-  },
-  plugins: [react(), {
-    name: "refresh-story-recordings",
-    configureServer(server) {
-      server.watcher.on("all", (event, path) => {
-        if ((event === "add" || event === "unlink") && path.includes("/public/audio/") && beatRecording.test(path)) {
-          void server.restart();
-        }
-      });
-    },
-  }],
+  plugins: [react()],
 });

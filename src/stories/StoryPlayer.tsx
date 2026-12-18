@@ -92,13 +92,12 @@ export function StoryPlayer({
 
   useEffect(() => {
     if (!active || !ready) return;
-    const voice = shot.voice ? new BeatVoice(shot.voice, shot.animationClip === "iloveit") : null;
-    const voiceAt = shot.voiceAt ?? 0;
+    const voice = new BeatVoice(shot.voice, shot.animationClip === "iloveit");
     let frame = 0,
       previous = 0,
       finished = false;
     speech.current = {
-      captionTalking: (!audible.current || !voice) && voiceAt === 0,
+      captionTalking: !audible.current,
       atRest: false,
       voice,
     };
@@ -113,20 +112,15 @@ export function StoryPlayer({
         let t = before + (previous ? (now - previous) / 1000 : 0);
         previous = now;
         if (audible.current) {
-          if (voice && t >= voiceAt) {
-            if (voice.state === "ready" || voice.state === "paused")
-              voice.start(t - voiceAt);
-            // The wall and captions wait for buffered speech, then follow the media clock.
-            if (voice.state === "starting") t = Math.max(before, voiceAt);
-            if (voice.state === "playing") t = voiceAt + voice.time;
-          }
+          if (voice.state === "ready" || voice.state === "paused")
+            voice.start(t);
+          // Pause the wall clock while buffering, then follow the actual recording.
+          if (voice.state === "starting") t = before;
+          if (voice.state === "playing") t = voice.time;
         }
         elapsed.current = t;
-        speech.current.captionTalking =
-          (!audible.current || !voice || voice.state === "failed") &&
-          t >= voiceAt &&
-          t < shot.duration;
-        const captionTimed = !audible.current || !voice || voice.state === "failed";
+        const captionTimed = !audible.current || voice.state === "failed";
+        speech.current.captionTalking = captionTimed && t < shot.duration;
         const beatDone = captionTimed ? t >= shot.duration : voice.state === "ended";
         // The signature ending cuts to black after the actor settles.
         const settled = beat !== episode.shots.length - 1 || speech.current.atRest;
@@ -146,7 +140,7 @@ export function StoryPlayer({
     document.addEventListener("visibilitychange", visibility);
     return () => {
       speech.current = { captionTalking: false, atRest: true, voice: null };
-      voice?.dispose();
+      voice.dispose();
       cancelAnimationFrame(frame);
       stopAudio();
       document.removeEventListener("visibilitychange", visibility);

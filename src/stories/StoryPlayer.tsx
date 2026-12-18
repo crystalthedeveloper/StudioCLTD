@@ -9,26 +9,25 @@ import {
   useState,
 } from "react";
 import type { Episode } from "./episodes";
-import { getStageTheme, type StageThemeId } from "./stageThemes";
+import { defaultStageTheme, getStageTheme } from "./stageThemes";
 import { BeatVoice, stopAudio, type SpeechState } from "./storyAudio";
 
 const StoryStage = lazy(() => import("./StoryStage"));
 
 export function StoryPlayer({
   episode,
-  theme,
   runId,
   active,
   sound,
   onComplete,
 }: {
   episode: Episode;
-  theme: StageThemeId;
   runId: string;
   active: boolean;
   sound: boolean;
   onComplete: () => void;
 }) {
+  const theme = episode.theme ?? defaultStageTheme;
   const [selection, setSelection] = useState({ runId, beat: 0 });
   const beat = selection.runId === runId ? selection.beat : 0;
   const [ready, setReady] = useState(false),

@@ -12,7 +12,6 @@ export type SnowCover = {
 };
 
 type StageTheme = {
-  label: string;
   background: string;
   fogDensity: number;
   environmentIntensity: number;
@@ -36,7 +35,6 @@ type StageTheme = {
 
 export const stageThemes = {
   "dark-studio": {
-    label: "Dark",
     background: "#05070a",
     fogDensity: 0.095,
     environmentIntensity: 0.24,
@@ -60,7 +58,6 @@ export const stageThemes = {
     ],
   },
   winter: {
-    label: "Winter",
     background: "#060d18",
     fogDensity: 0.095,
     environmentIntensity: 0.24,
@@ -97,8 +94,4 @@ export const defaultStageTheme: StageThemeId = "dark-studio";
 
 export function getStageTheme(id: StageThemeId): StageTheme {
   return stageThemes[id];
-}
-
-export function isStageTheme(value: string | null): value is StageThemeId {
-  return value !== null && Object.prototype.hasOwnProperty.call(stageThemes, value);
 }

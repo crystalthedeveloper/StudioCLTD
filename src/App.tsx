@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { episodes, type Episode } from "./stories/episodes";
-import { defaultStageTheme, isStageTheme, stageThemes, type StageThemeId } from "./stories/stageThemes";
 import { prepareAudio, stopAudio } from "./stories/storyAudio";
 import { trackFilter, trackStory, type StartSource } from "./stories/storyAnalytics";
 import "./stories/gallery.css";
@@ -30,8 +29,6 @@ function SoundIcon({ on }: { on: boolean }) {
     </svg>
   );
 }
-const themeStorageKey = (id: string) => "studiocltd.stageTheme." + id;
-const themeIds = Object.keys(stageThemes).filter(isStageTheme);
 const categories = ["All", ...new Set(episodes.map(ep => ep.section))];
 
 export default function App() {
@@ -47,27 +44,9 @@ export default function App() {
       return true;
     }
   });
-  const [themeChoices, setThemeChoices] = useState<Partial<Record<string, StageThemeId>>>(() => {
-    const choices: Partial<Record<string, StageThemeId>> = {};
-    try {
-      for (const ep of episodes) {
-        const saved = localStorage.getItem(themeStorageKey(ep.id));
-        if (isStageTheme(saved)) choices[ep.id] = saved;
-      }
-    } catch { /* The story defaults apply when storage is unavailable. */ }
-    return choices;
-  });
   const completed = useRef(false),
     lastCard = useRef<string | null>(null);
   const episode = run?.episode;
-  const theme = (episode && (themeChoices[episode.id] ?? episode.theme)) ?? defaultStageTheme;
-  const chooseTheme = (choice: StageThemeId) => {
-    if (!episode) return;
-    setThemeChoices(previous => ({ ...previous, [episode.id]: choice }));
-    try {
-      localStorage.setItem(themeStorageKey(episode.id), choice);
-    } catch { /* The preference still applies for this session. */ }
-  };
   const next = episode && episodes[episodes.indexOf(episode) + 1];
   const start = (ep: Episode, source: StartSource) => {
     stopAudio();
@@ -131,20 +110,6 @@ export default function App() {
           Studio<span>CLTD</span>
         </button>
         <div className="mast-tools">
-          {!inGallery && !ended && episode && (
-            <div className="theme-control" role="group" aria-label="Stage theme">
-              {themeIds.map(id => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={id === theme}
-                  onClick={() => chooseTheme(id)}
-                >
-                  {stageThemes[id].label}
-                </button>
-              ))}
-            </div>
-          )}
           <button
             className="all-link"
             onClick={gallery}
@@ -223,7 +188,6 @@ export default function App() {
           runId={run.id}
           active={!ended && !inGallery}
           episode={run.episode}
-          theme={theme}
           sound={sound}
           onComplete={finish}
         />

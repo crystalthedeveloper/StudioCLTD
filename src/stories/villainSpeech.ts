@@ -4,6 +4,7 @@ import {
   AnimationMixer,
   LoopOnce,
   MathUtils,
+  Mesh,
   Object3D,
 } from "three";
 import type { SpeechState } from "./storyAudio";
@@ -54,6 +55,9 @@ export function createVillainSpeech(
     .filter((bone): bone is Object3D => !!bone)
     .map((bone) => ({ bone, base: bone.quaternion.clone() }));
   const samples = new Float32Array(256);
+  const face = actor.getObjectByName("WhiteClown");
+  const jaw = face instanceof Mesh ? face.morphTargetInfluences : undefined;
+  const jawIndex = face instanceof Mesh ? face.morphTargetDictionary?.JawOpen : undefined;
   let volume = 0;
 
   return {
@@ -110,6 +114,11 @@ export function createVillainSpeech(
         );
       }
       volume = MathUtils.damp(volume, level, level > volume ? 18 : 9, dt);
+      if (jaw && jawIndex !== undefined) {
+        const silentSpeech = 0.38 + 0.25 * Math.sin(mixer.time * 23) + 0.12 * Math.sin(mixer.time * 11);
+        const opening = speech.captionTalking ? silentSpeech : speaking ? level : 0;
+        jaw[jawIndex] = MathUtils.damp(jaw[jawIndex], opening, 24, dt);
+      }
       const emphasis = volume * (1 - (idle?.getEffectiveWeight() ?? 0));
       if (chest) {
         chest.rotateX(0.024 * emphasis);
@@ -119,6 +128,7 @@ export function createVillainSpeech(
     },
     dispose() {
       for (const { bone, base } of overlays) bone.quaternion.copy(base);
+      if (jaw && jawIndex !== undefined) jaw[jawIndex] = 0;
       mixer.stopAllAction();
       mixer.uncacheRoot(actor);
     },

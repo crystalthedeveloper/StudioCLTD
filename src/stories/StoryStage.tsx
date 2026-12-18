@@ -41,7 +41,7 @@ function Performance({
   audible,
   onReady,
 }: StageProps) {
-  const model = useGLTF("/characters/villain.glb?v=iloveit");
+  const model = useGLTF("/characters/villain.glb?v=talking-jaw");
   const actor = useMemo(() => {
     const clone = cloneRig(model.scene);
     applyNaturalMaterials(clone);

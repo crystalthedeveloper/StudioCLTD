@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { episodes, type Episode } from "./stories/episodes";
 import { prepareAudio, stopAudio } from "./stories/storyAudio";
-import { trackStory, type StartSource } from "./stories/storyAnalytics";
+import { trackFilter, trackStory, type StartSource } from "./stories/storyAnalytics";
 import "./stories/gallery.css";
 
 import { StoryPlayer } from "./stories/StoryPlayer";
@@ -59,7 +59,7 @@ export default function App() {
     setEnded(false);
     setInGallery(false);
     setRun({ episode: ep, source, id });
-    trackStory("story_start", ep.id, source, id);
+    trackStory("story_start", ep, source, id);
   };
   const gallery = () => {
     stopAudio();
@@ -74,7 +74,7 @@ export default function App() {
     if (!run || completed.current) return;
     completed.current = true;
     setEnded(true);
-    trackStory("story_complete", run.episode.id, run.source, run.id);
+    trackStory("story_complete", run.episode, run.source, run.id);
   }, [run]);
   const toggleSound = () => {
     if (sound) stopAudio();
@@ -141,7 +141,8 @@ export default function App() {
             <div className="category-filters" role="group" aria-label="Filter stories by category">
               {categories.map(name => (
                 <button key={name} type="button" aria-pressed={category === name}
-                  aria-controls="story-grid" onClick={() => setCategory(name)}>
+                  aria-controls="story-grid" aria-label={name === "All" ? "Show all stories" : "Show " + name + " stories"}
+                  onClick={() => { setCategory(name); trackFilter(name); }}>
                   {name}
                 </button>
               ))}

@@ -55,6 +55,10 @@ The arrows flank the shot counter above the captions. The right chevron glows ye
 
 ## Analytics
 
+The root mounts Vercel Web Analytics and Speed Insights. Enable both for the Vercel project and deploy. The gallery emits `Filter Selected`, `Story Started` and `Story Completed` with readable category and story labels. Starts also identify All Stories, Next Story or Replay.
+
+Set `VITE_SITE_ORIGIN` to the preferred production origin for canonical and social metadata. The default uses Vercel’s production project URL, falling back to `https://studio-cltd.vercel.app` locally.
+
 `src/stories/storyAnalytics.ts` emits `story_start` when an episode is chosen and `story_complete` once when its final shot finishes. Both events include the following fields.
 
 | Field | Meaning |

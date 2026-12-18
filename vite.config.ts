@@ -1,8 +1,14 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  define: {
+    "import.meta.env.VITE_SITE_ORIGIN": JSON.stringify(new URL(
+      loadEnv(mode, process.cwd()).VITE_SITE_ORIGIN ||
+      "https://" + (process.env.VERCEL_PROJECT_PRODUCTION_URL || "studio-cltd.vercel.app")
+    ).origin),
+  },
   // Bundle the same Three.js revision from its modules so Rollup can separate
   // the shader sources from the renderer and the story-specific stage.
   resolve: {
@@ -20,4 +26,4 @@ export default defineConfig({
     },
   },
   plugins: [react()],
-});
+}));

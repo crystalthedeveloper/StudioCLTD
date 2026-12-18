@@ -34,7 +34,7 @@ Open the local URL printed by Vite. For deployment, serve the contents of `dist/
 | Return to shot one, or restart it if already there | Left arrow | Click or tap the left half, or swipe right |
 | Choose a story, toggle sound, or use an end-screen action | Tab to the control and press Enter | Click or tap the control |
 
-The arrows flank the shot counter above the captions. The right chevron glows yellow when the next shot is available. The last shot finishes automatically. The end screen offers **Replay**, **All Stories**, and the next episode when one exists. Offers ends with the link to Crystal’s offers. The sound preference persists across visits, and every spoken line has a caption.
+The arrows flank the shot counter above the captions. The right chevron glows yellow when the next shot is available. The last shot finishes automatically. The end screen offers **Replay**, **All Stories**, and the next episode when one exists. Offers ends with the link to Crystal’s offers. The sound preference persists across visits, and every spoken line has a caption. During a story, use the **Dark / Winter** pill in the top HUD to change its stage theme. The choice is saved per story in local storage and applies to replays and future visits.
 
 ## How a story plays
 
@@ -52,6 +52,12 @@ The arrows flank the shot counter above the captions. The right chevron glows ye
 3. Define the opening wall’s `setup` and `result`. A dashboard card takes a `headline` and `detail`. For custom artwork, extend `Screen` and the renderer in `GlassDisplay.tsx`.
 4. Place the entry where it belongs in the sequence. The gallery and Next Story button follow array order. If the offers CTA should remain exclusive to the last episode, move its `endLink` to that entry.
 5. Extend the episode expectations in `scripts/check-story-gallery.mjs`, including the card count, next-story chain, captions, audio and final link. Check both voiced and muted playback.
+
+## Stage themes
+
+The saved palettes, lighting, fog, floor material, smoke and optional snow settings live in `src/stories/stageThemes.ts`. Add a named preset there to make it available in the stage selector. The Winter preset also defines `snowCover` for procedural floor frost, snowdrifts, a sculpted snow cap and ice crystals on the display.
+
+To assign a preset to a story, set its optional `theme` field in `src/stories/episodes.ts`. For example, Offers uses `theme: "winter"`. Stories without a theme use `dark-studio`, and a viewer's saved choice takes precedence for that story. Gallery posters show the authored default theme. Both themes share the red smoke and ember finale during `iloveit.mp3`.
 
 ## Analytics
 

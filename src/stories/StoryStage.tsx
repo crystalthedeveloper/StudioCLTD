@@ -17,6 +17,8 @@ import { createVillainGaze } from "./villainGaze";
 import { createVillainSpeech } from "./villainSpeech";
 import type { SpeechState } from "./storyAudio";
 import type { Episode } from "./episodes";
+import { getStageTheme, type StageThemeId } from "./stageThemes";
+import { SnowDrifts } from "./StageFrost";
 
 const restingYaw = -0.56;
 // The iloveit shoulder line puts the chest about 1.06 radians left of local +Z.
@@ -26,6 +28,7 @@ type StageProps = {
   active: boolean;
   audible: RefObject<boolean>;
   episode: Episode;
+  theme: StageThemeId;
   beat: number;
   elapsed: RefObject<number>;
   speech: RefObject<SpeechState>;
@@ -34,6 +37,7 @@ type StageProps = {
 
 function Performance({
   episode,
+  theme,
   beat,
   elapsed,
   speech,
@@ -66,6 +70,7 @@ function Performance({
   const panelX = portrait ? -spread * 0.51 : -spread * 0.43;
   const panelY = portrait ? 2.24 : 1.46;
   const panelZ = -1.55;
+  const snowCover = getStageTheme(theme).snowCover;
   const baseY = portrait ? 1.62 : 1.5;
   const targetY = portrait ? 1.56 : 1.29;
   useLayoutEffect(() => {
@@ -155,7 +160,17 @@ function Performance({
   }, -1);
   return (
     <>
-      <StageRoom portrait={portrait} finale={active && shot.animationClip === "iloveit"} actorX={x} weight={finaleWeight} />
+      <StageRoom
+        portrait={portrait}
+        finale={active && shot.animationClip === "iloveit"}
+        actorX={x}
+        weight={finaleWeight}
+        themeId={theme}
+        reducedMotion={reducedMotion}
+      />
+      {snowCover && (
+        <SnowDrifts cover={snowCover} panelX={panelX} panelZ={panelZ} panelScale={panelScale} />
+      )}
       <group
         position={[panelX, panelY, panelZ]}
         rotation={[0, 0.43, -0.014]}
@@ -168,6 +183,7 @@ function Performance({
           beat={beat}
           elapsed={elapsed}
           speech={speech}
+          snowCover={snowCover}
         />
       </group>
       <StageEffects />

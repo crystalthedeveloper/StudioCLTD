@@ -1,3 +1,5 @@
+import { defaultStageTheme, type StageThemeId } from "./stageThemes";
+
 export type WallCard = {
   headline: string;
   detail: string;
@@ -25,6 +27,7 @@ export type Episode = {
   section: string;
   title: string;
   poster: string;
+  theme?: StageThemeId;
   endLink?: { href: string; label: string };
   shots: readonly [Shot, Shot];
 };
@@ -127,6 +130,7 @@ const stories: readonly StoryDefinition[] = [
   {
     id: "stay-away-from-crystal",
     section: "Offers",
+    theme: "winter",
     title: "Stay Away From Crystal",
     recording: "Offers.mp3",
     duration: 9.482,
@@ -140,10 +144,10 @@ const stories: readonly StoryDefinition[] = [
   },
 ];
 
-export const episodes: readonly Episode[] = stories.map(({ id, section, title, endLink, setup, result, caption, duration, recording }) => {
+export const episodes: readonly Episode[] = stories.map(({ id, section, title, endLink, setup, result, caption, duration, recording, theme = defaultStageTheme }) => {
   const error = typeof result === "object" ? { ...result, alert: true } : result;
   return {
-    id, section, title, endLink,
+    id, section, title, endLink, theme,
     poster: "/stories/" + id + ".webp",
     shots: [
       { before: setup, after: error, caption, duration, voice: "/audio/" + recording, animationClip: "talk" },

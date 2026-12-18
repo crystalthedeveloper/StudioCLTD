@@ -9,6 +9,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { playWallSound, type SpeechState } from "./storyAudio";
 import type { Episode, Screen, Shot, WallCard } from "./episodes";
+import type { SnowCover } from "./stageThemes";
+import { GlassFrost } from "./StageFrost";
 
 const width = 1024,
   height = 640;
@@ -366,6 +368,7 @@ export function GlassDisplay({
   beat,
   elapsed,
   speech,
+  snowCover,
 }: {
   audible: RefObject<boolean>;
   active: boolean;
@@ -373,6 +376,7 @@ export function GlassDisplay({
   beat: number;
   elapsed: RefObject<number>;
   speech: RefObject<SpeechState>;
+  snowCover?: SnowCover;
 }) {
   const portrait = useThree(
     (state) => state.size.width / state.size.height < 0.85,
@@ -475,6 +479,7 @@ export function GlassDisplay({
           depthWrite={false}
         />
       </mesh>
+      {snowCover && <GlassFrost width={w} height={h} cover={snowCover} />}
     </group>
   );
 }

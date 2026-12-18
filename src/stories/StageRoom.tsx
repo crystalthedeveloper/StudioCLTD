@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
 import { Environment, MeshReflectorMaterial } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import {
@@ -13,22 +13,9 @@ import {
 } from "three";
 
 import { FinaleFire } from "./FinaleFire";
-
-function noise(x: number, y: number) {
-  const ix = Math.floor(x),
-    iy = Math.floor(y);
-  const hash = (a: number, b: number) => {
-    const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-    return v - Math.floor(v);
-  };
-  const blend = (v: number) => v * v * (3 - 2 * v),
-    u = blend(x - ix),
-    v = blend(y - iy);
-  return (
-    (hash(ix, iy) * (1 - u) + hash(ix + 1, iy) * u) * (1 - v) +
-    (hash(ix, iy + 1) * (1 - u) + hash(ix + 1, iy + 1) * u) * v
-  );
-}
+import { StageSnow } from "./StageSnow";
+import { createFrostedFloor, noise } from "./stageTextures";
+import { getStageTheme, type StageThemeId } from "./stageThemes";
 
 function surfaceTexture(mist: boolean) {
   const canvas = document.createElement("canvas");
@@ -65,29 +52,19 @@ function surfaceTexture(mist: boolean) {
   return texture;
 }
 
-const night = "#05070a";
 const crimsonMist = new Color("#dc2626");
 const smokeLayers = [
   {
     position: [-0.65, 0.26, -1.91],
     size: [6.7, 0.85],
-    color: new Color("#82b1bc"),
-    opacity: 0.18,
-    tint: 0.55,
   },
   {
     position: [1.1, 0.46, -1.29],
     size: [3.7, 1.12],
-    color: new Color("#aaa193"),
-    opacity: 0.17,
-    tint: 0.55,
   },
   {
     position: [0.71, 2.65, -0.95],
     size: [1.28, 3.1],
-    color: new Color("#d2a775"),
-    opacity: 0.29,
-    tint: 0,
   },
 ] as const;
 
@@ -98,14 +75,40 @@ export function StageRoom({
   finale,
   actorX,
   weight,
+  themeId,
+  reducedMotion,
 }: {
   portrait: boolean;
   finale: boolean;
   actorX: number;
   weight: RefObject<number>;
+  themeId: StageThemeId;
+  reducedMotion: RefObject<boolean>;
 }) {
+  const theme = getStageTheme(themeId);
+  const layers = useMemo(() => smokeLayers.map((layer, i) => ({
+    ...layer,
+    ...theme.smoke[i],
+    color: new Color(theme.smoke[i].color),
+  })), [theme]);
   const concrete = useMemo(() => surfaceTexture(false), []);
   const smoke = useMemo(() => surfaceTexture(true), []);
+  const snowCover = theme.snowCover;
+  const frostedFloor = useMemo(
+    () => snowCover ? createFrostedFloor(snowCover) : null,
+    [snowCover],
+  );
+  const floorMaterial = useRef<ComponentRef<typeof MeshReflectorMaterial>>(null);
+  useLayoutEffect(() => {
+    if (floorMaterial.current) floorMaterial.current.needsUpdate = true;
+  }, [frostedFloor]);
+  useEffect(() => () => {
+    if (frostedFloor) {
+      frostedFloor.color.dispose();
+      frostedFloor.roughness.dispose();
+      frostedFloor.bump.dispose();
+    }
+  }, [frostedFloor]);
   const mist = useRef<Group>(null);
   useEffect(
     () => () => {
@@ -119,7 +122,7 @@ export function StageRoom({
     mist.current.position.x = 0.14 * Math.sin(clock.elapsedTime * 0.14);
     const strength = finale ? (weight.current ?? 0) : 0;
     mist.current.children.forEach((child, i) => {
-      const layer = smokeLayers[i];
+      const layer = layers[i];
       const sheet = child as Mesh<PlaneGeometry, MeshBasicMaterial>;
       sheet.material.color.lerpColors(
         layer.color,
@@ -131,45 +134,38 @@ export function StageRoom({
   return (
     <>
       {finale && <FinaleFire x={actorX} smoke={smoke} weight={weight} />}
-      <color attach="background" args={[night]} />
-      <fogExp2 attach="fog" args={[night, 0.095]} />
+      <color attach="background" args={[theme.background]} />
+      <fogExp2 attach="fog" args={[theme.background, theme.fogDensity]} />
       {/* Serve Drei's Dikhololo Night HDR with the scene, including offline previews. */}
       <Environment
         files="/stories/dikhololo_night_1k.hdr"
-        environmentIntensity={0.24}
+        environmentIntensity={theme.environmentIntensity}
       />
       <spotLight
         position={[1.2, 4.1, -0.65]}
-        color="#ffaa44"
-        intensity={82}
+        {...theme.rimLight}
         angle={0.6}
         penumbra={0.84}
       />
       <directionalLight
         position={[1.45, 2.6, 3.6]}
-        color="#ffe4c4"
-        intensity={2.15}
+        {...theme.keyLight}
       />
       <pointLight
         position={[-1.15, 1.7, -0.65]}
-        color="#38bdf8"
-        intensity={9}
+        {...theme.screenLight}
         distance={7}
       />
       <mesh rotation-x={-Math.PI / 2}>
         <planeGeometry args={[24, 22]} />
         <MeshReflectorMaterial
+          ref={floorMaterial}
           resolution={portrait ? 128 : 256}
           blur={floorBlur}
-          mixBlur={0.85}
-          mirror={0.48}
-          mixStrength={1.25}
-          roughness={0.7}
-          metalness={0.19}
-          color="#44515a"
-          map={concrete}
-          bumpMap={concrete}
-          bumpScale={0.018}
+          {...theme.floor}
+          map={frostedFloor?.color ?? concrete}
+          roughnessMap={frostedFloor?.roughness ?? null}
+          bumpMap={frostedFloor?.bump ?? concrete}
         />
       </mesh>
       <group>
@@ -179,7 +175,7 @@ export function StageRoom({
             map={concrete}
             bumpMap={concrete}
             bumpScale={0.04}
-            color="#36414a"
+            color={theme.wall.color}
             roughness={0.91}
           />
         </mesh>
@@ -188,14 +184,14 @@ export function StageRoom({
             <mesh>
               <boxGeometry args={[0.13, 4.3, 0.28]} />
               <meshStandardMaterial
-                color="#29333b"
+                color={theme.wall.beam}
                 roughness={0.66}
                 metalness={0.3}
               />
             </mesh>
             <mesh position={[0.11, 0, 0]}>
               <boxGeometry args={[0.055, 4.3, 0.12]} />
-              <meshStandardMaterial map={concrete} color="#303942" />
+              <meshStandardMaterial map={concrete} color={theme.wall.trim} />
             </mesh>
           </group>
         ))}
@@ -203,15 +199,18 @@ export function StageRoom({
           <mesh key={y} position={[0, y, -2.83]}>
             <boxGeometry args={[13, 0.085, 0.18]} />
             <meshStandardMaterial
-              color="#242d32"
+              color={theme.wall.rail}
               metalness={0.32}
               roughness={0.62}
             />
           </mesh>
         ))}
       </group>
+      {theme.snow && (
+        <StageSnow {...theme.snow} finale={finale} weight={weight} reducedMotion={reducedMotion} />
+      )}
       <group name="Ground haze" ref={mist}>
-        {smokeLayers.map((layer) => (
+        {layers.map((layer) => (
           <mesh key={layer.position[1]} position={layer.position}>
             <planeGeometry args={[...layer.size]} />
             <meshBasicMaterial

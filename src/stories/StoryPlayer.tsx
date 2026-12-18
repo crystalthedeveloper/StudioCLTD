@@ -9,18 +9,21 @@ import {
   useState,
 } from "react";
 import type { Episode } from "./episodes";
+import { getStageTheme, type StageThemeId } from "./stageThemes";
 import { BeatVoice, stopAudio, type SpeechState } from "./storyAudio";
 
 const StoryStage = lazy(() => import("./StoryStage"));
 
 export function StoryPlayer({
   episode,
+  theme,
   runId,
   active,
   sound,
   onComplete,
 }: {
   episode: Episode;
+  theme: StageThemeId;
   runId: string;
   active: boolean;
   sound: boolean;
@@ -150,7 +153,8 @@ export function StoryPlayer({
   return (
     <section
       className="stage"
-      style={{ visibility: active ? "visible" : "hidden" }}
+      style={{ visibility: active ? "visible" : "hidden", backgroundColor: getStageTheme(theme).background }}
+      data-stage-theme={theme}
       aria-hidden={!active}
       aria-label={episode.section + " · " + episode.title}
     >
@@ -159,6 +163,7 @@ export function StoryPlayer({
           audible={audible}
           active={active}
           episode={episode}
+          theme={theme}
           beat={beat}
           elapsed={elapsed}
           speech={speech}
